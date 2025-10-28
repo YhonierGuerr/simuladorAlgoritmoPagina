@@ -56,43 +56,57 @@ COLORES = {
 # -----------------------------
 
 def fifo(paginas, marcos):
+    # Usamos deque para que pop(0) sea O(1), optimizando el rendimiento
     frames = deque(maxlen=marcos)
     historial = []
     fallos = 0
     for i, p in enumerate(paginas, start=1):
-        # Tomar una copia del estado antes de la modificación para el historial
-        estado_previo = list(frames)
-        
         if p in frames:
-            historial.append((i, p, estado_previo, False))
+            # Acierto
+            historial.append((i, p, list(frames), False))
         else:
+            # Fallo
             fallos += 1
-            # Si aún no está lleno, append lo agrega. Si está lleno, saca el más viejo (FIFO)
+            # Si el deque está lleno, append() saca el elemento más viejo (FIFO)
             frames.append(p)
             historial.append((i, p, list(frames), True))
     return fallos, historial
 
 def lru(paginas, marcos):
     frames = []
-    last_use = {}
+    # last_use_time: almacena el índice del paso actual (i) como tiempo de último uso
+    last_use_time = {}
     historial = []
     fallos = 0
+    
     for i, p in enumerate(paginas, start=1):
         if p in frames:
-            last_use[p] = i
+            # Acierto: Actualizar su tiempo de último uso
+            last_use_time[p] = i
             historial.append((i, p, list(frames), False))
         else:
+            # Fallo
             fallos += 1
             if len(frames) < marcos:
+                # Caso de llenado inicial
                 frames.append(p)
             else:
-                # página con menor último uso
-                lru_page = min(frames, key=lambda x: last_use.get(x, -1))
+                # Buscar la página con el menor 'last_use_time' (menos usada recientemente)
+                # La clave es buscar en frames, no en last_use_time directamente.
+                # get(x, -1) maneja el caso teórico de una página sin tiempo (debe ser el primero en salir)
+                lru_page = min(frames, key=lambda x: last_use_time.get(x, -1))
+                
+                # Reemplazar la página LRU por la nueva página (p)
                 idx = frames.index(lru_page)
                 frames[idx] = p
-                last_use.pop(lru_page, None)
-            last_use[p] = i
+                
+                # Eliminar el registro de la página reemplazada
+                last_use_time.pop(lru_page, None)
+            
+            # Registrar el tiempo de uso de la nueva página (o actualizar la recién insertada)
+            last_use_time[p] = i
             historial.append((i, p, list(frames), True))
+            
     return fallos, historial
 
 def opt(paginas, marcos):
@@ -102,17 +116,19 @@ def opt(paginas, marcos):
     n = len(paginas)
     for i, p in enumerate(paginas, start=1):
         if p in frames:
+            # Acierto
             historial.append((i, p, list(frames), False))
         else:
+            # Fallo
             fallos += 1
             if len(frames) < marcos:
                 frames.append(p)
             else:
-                future = paginas[i:]  # desde el siguiente índice
+                future = paginas[i:]  # Páginas desde el siguiente paso
                 distances = {}
                 for f in frames:
                     try:
-                        # Distancia = índice en el futuro + 1 (para evitar 0)
+                        # Distancia = índice en el futuro + 1 (cuántos pasos faltan)
                         dist = future.index(f) + 1 
                     except ValueError:
                         dist = float('inf') # Nunca se usará
@@ -127,40 +143,44 @@ def opt(paginas, marcos):
 
 def clock(paginas, marcos):
     frames = [None] * marcos
-    ref = [0] * marcos
-    pointer = 0
-    filled = 0
+    # 'ref_bits' almacena el bit de referencia (0 o 1) para cada marco.
+    ref_bits = [0] * marcos
+    pointer = 0 # Puntero de la manecilla del reloj
+    filled = 0  # Contador de marcos llenos
     historial = []
     fallos = 0
     
     for i, p in enumerate(paginas, start=1):
-        estado_actual = list(frames) # Guardar el estado antes del reemplazo
         
         if p in frames:
+            # Acierto: Establecer el bit de referencia a 1
             idx = frames.index(p)
-            ref[idx] = 1
-            historial.append((i, p, estado_actual, False))
+            ref_bits[idx] = 1
+            historial.append((i, p, list(frames), False))
         else:
+            # Fallo
             fallos += 1
             if filled < marcos:
                 # Caso de llenado inicial
                 frames[filled] = p
-                ref[filled] = 1
+                ref_bits[filled] = 1
                 filled += 1
             else:
-                # Algoritmo CLOCK
+                # Algoritmo CLOCK: Buscar víctima
                 while True:
-                    if ref[pointer] == 0:
-                        # Encontró víctima
+                    if ref_bits[pointer] == 0:
+                        # Encontró víctima (ref = 0)
                         frames[pointer] = p
-                        ref[pointer] = 1
-                        pointer = (pointer + 1) % marcos
+                        ref_bits[pointer] = 1 # Nuevo bit de referencia = 1
+                        pointer = (pointer + 1) % marcos # Avanzar puntero
                         break
                     else:
-                        # Segunda oportunidad, bajar ref a 0
-                        ref[pointer] = 0
-                        pointer = (pointer + 1) % marcos
+                        # Segunda oportunidad: bajar ref a 0
+                        ref_bits[pointer] = 0
+                        pointer = (pointer + 1) % marcos # Avanzar puntero
+                        
             historial.append((i, p, list(frames), True))
+            
     return fallos, historial
 
 # -----------------------------
@@ -194,7 +214,7 @@ def exportar_historial_a_csv(historial, ruta):
     try:
         with open(ruta, 'w', newline='', encoding='utf-8') as f:
             writer = csv.writer(f)
-            # Asegurar encabezados para el tamaño máximo de marcos (si fuera necesario)
+            # Asegurar encabezados para el tamaño máximo de marcos
             marcos_max = max(len(h[2]) for h in historial) if historial else 0
             headers = ["Paso", "Página"] + [f"Marco_{i+1}" for i in range(marcos_max)] + ["Fallo"]
             writer.writerow(headers)
@@ -391,8 +411,6 @@ class SimuladorGUI:
                 self.textbox.insert(tk.END, "🔥 FALLO\n", "fallo")
                 # Eliminar la última línea
                 self.textbox.delete(f"{self.textbox.index(tk.END)} -2 lines", f"{self.textbox.index(tk.END)} -1 line")
-                self.textbox.insert(tk.END, linea)
-                self.textbox.delete(f"{self.textbox.index(tk.END)} -1 lines", f"{self.textbox.index(tk.END)} -1 line")
                 self.textbox.insert(tk.END, linea.strip())
                 self.textbox.insert(tk.END, " 🔥 FALLO\n", "fallo")
             else:
