@@ -1,9 +1,13 @@
 COLORES = {
-    "fondo_general": "#F7EBFB",
-    "fondo_animacion": "#D6EAF8",
-    "fondo_resultado": "#F8F9F9",
-    "fallo": "#FAD7A0",
-    "acierto": "#ABEBC6"
+    "fondo_general": "#0B0C10",     # Fondo general oscuro
+    "fondo_panel": "#1F2833",       # Paneles laterales o secundarios
+    "fondo_animacion": "#17202A",   # Área de animación o resultados
+    "texto": "#C5C6C7",             # Color de texto claro
+    "acento": "#66FCF1",            # Color llamativo (botones, títulos)
+    "boton": "#45A29E",             # Botones base
+    "boton_hover": "#379683",       # Color al pasar el mouse
+    "acierto": "#21EB00",           # Acierto o éxito
+    "fallo": "#FF2E63"              # Fallo o error
 }
 
 NOTAS = {
